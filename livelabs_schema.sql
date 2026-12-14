@@ -177,3 +177,120 @@ CREATE OR REPLACE PUBLIC SYNONYM workshops FOR admin.livelabs_workshops2;
 -- Additional context comment for Select AI
 COMMENT ON TABLE admin.livelabs_workshops2 IS 
 'Oracle LiveLabs workshops and training courses catalog containing available learning content with descriptions, difficulty levels, categories, and metadata. Common queries: find workshops by category (Database, Cloud, Programming), filter by difficulty level (BEGINNER, INTERMEDIATE, ADVANCED), search by duration (short courses under 2 hours, full courses 3+ hours), get workshop details, find popular courses, recommend workshops based on user skills and experience level, analyze workshop catalog trends.';
+
+
+-- create JSON relational duality view for user profile with skills
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW admin.user_profile_json AS
+SELECT JSON {
+  '_id'     : u.mongo_id,
+  'userId'  : u.user_id,
+  'name'    : u.name,
+  'email'   : u.email,
+  'created' : TO_CHAR(u.created_date, 'YYYY-MM-DD\"T\"HH24:MI:SS'),
+  'skills'  :
+    [ SELECT JSON {
+        'skillName'       : s.skill,
+        'experienceLevel' : s.experience_level,
+        'skillAdded'      : TO_CHAR(s.created_date, 'YYYY-MM-DD')
+      }
+      FROM admin.livelabs_users_skill s
+      WHERE s.user_id = u.user_id
+    ]
+}
+FROM admin.livelabs_users u
+  WITH INSERT UPDATE DELETE;
+
+SELECT * FROM admin.user_profile_json;
+
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW admin.user_progress_json AS
+SELECT JSON {
+    '_id' : up.progress_id,
+    'userId' : up.user_id,
+    'workshopId' : up.workshop_id,
+    'status' : up.status,
+    'completionDate' : CASE 
+        WHEN up.completion_date IS NOT NULL 
+        THEN TO_CHAR(up.completion_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+        ELSE null
+    END,
+    'rating' : up.rating,
+    'created' : TO_CHAR(up.created_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+}
+FROM admin.user_progress up
+WITH INSERT UPDATE DELETE;
+
+REATE OR REPLACE JSON RELATIONAL DUALITY VIEW admin.user_skills_json AS
+SELECT JSON {
+    '_id' : s.mongo_id,
+    'userId' : s.user_id,
+    'skillName' : s.skill,
+    'experienceLevel' : s.experience_level,
+    'skillAdded' : TO_CHAR(s.created_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+}
+FROM admin.livelabs_users_skill s
+WITH INSERT UPDATE DELETE;
+
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW admin.user_progress_json AS
+SELECT JSON {
+    '_id' : up.progress_id,
+    'userId' : up.user_id,
+    'workshopId' : up.workshop_id,
+    'status' : up.status,
+    'completionDate' : CASE 
+        WHEN up.completion_date IS NOT NULL 
+        THEN TO_CHAR(up.completion_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+        ELSE null
+    END,
+    'rating' : up.rating,
+    'created' : TO_CHAR(up.created_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+}
+FROM admin.user_progress up
+WITH INSERT UPDATE DELETE;
+
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW admin.livelabs_users_json AS
+SELECT JSON {
+  '_id' : lu.mongo_id,
+  'userId' : lu.user_id,
+  'name' : lu.name,
+  'email' : lu.email,
+  'createdDate' : CASE
+    WHEN lu.created_date IS NOT NULL
+    THEN TO_CHAR(lu.created_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+    ELSE null
+  END
+}
+FROM admin.livelabs_users lu
+WITH INSERT UPDATE DELETE;
+
+-- add mongo_id column to user_progress table
+ALTER TABLE admin.user_progress
+  ADD ( mongo_id VARCHAR2(36) COLLATE "USING_NLS_COMP"
+        DEFAULT LOWER(
+          REGEXP_REPLACE(
+            RAWTOHEX(SYS_GUID()),
+            '(.{8})(.{4})(.{4})(.{4})(.{12})',
+            '\1-\2-\3-\4-\5'
+          )
+        )
+        NOT NULL );
+
+
+SELECT * FROM admin.livelabs_workshops_json2
+
+CREATE OR REPLACE JSON RELATIONAL DUALITY VIEW admin.user_progress_json AS
+SELECT JSON {
+    '_id'            : up.mongo_id,
+    'userId'         : up.user_id,
+    'workshopId'     : up.workshop_id,
+    'status'         : up.status,
+    'completionDate' : CASE
+                         WHEN up.completion_date IS NOT NULL
+                         THEN TO_CHAR(up.completion_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+                         ELSE NULL
+                       END,
+    'rating'         : up.rating,
+    'created'        : TO_CHAR(up.created_date, 'YYYY-MM-DD"T"HH24:MI:SS')
+}
+FROM admin.user_progress up
+WITH INSERT UPDATE DELETE;
+
